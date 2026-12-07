@@ -1,0 +1,33 @@
+{
+  "name": "smfinances",
+  "private": true,
+  "version": "0.2.0",
+  "license": "Apache-2.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc -b && vite build",
+    "build:prototype": "tsc -b && vite build --mode prototype",
+    "preview": "vite preview",
+    "tauri": "tauri",
+    "test:core": "cargo test -p fin-core -p fin-pdf -p fin-browser",
+    "fetch:pdfium": "node scripts/fetch-pdfium.mjs",
+    "check:privacy": "node scripts/privacy-check.mjs",
+    "check": "npm run check:privacy && npm run build && npm run test:core"
+  },
+  "dependencies": {
+    "@tauri-apps/api": "^2.13.0",
+    "@tauri-apps/plugin-dialog": "^2.9.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2.13.0",
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "@vitejs/plugin-react": "^5",
+    "typescript": "^5.9",
+    "vite": "^8.4.1",
+    "vite-plugin-singlefile": "^2"
+  }
+}

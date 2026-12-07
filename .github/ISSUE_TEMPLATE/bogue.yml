@@ -1,0 +1,35 @@
+name: Bogue
+description: Quelque chose ne marche pas comme prévu.
+labels: ["bogue", "à trier"]
+body:
+  - type: markdown
+    attributes:
+      value: "**N'ajoute aucune donnée réelle** : pas de relevé, de capture de ton compte, de nom ni de numéro."
+  - type: textarea
+    id: quoi
+    attributes:
+      label: Ce qui se passe
+      description: Et ce que tu attendais à la place.
+    validations:
+      required: true
+  - type: textarea
+    id: etapes
+    attributes:
+      label: Étapes pour reproduire
+      placeholder: "1. Ouvre Transactions\n2. Choisis un dossier\n3. …"
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version et système
+      placeholder: "0.2.0, Windows 11"
+    validations:
+      required: true
+  - type: checkboxes
+    id: prive
+    attributes:
+      label: Confidentialité
+      options:
+        - label: Ce ticket ne contient aucune donnée personnelle ou bancaire réelle.
+          required: true

@@ -1,0 +1,15 @@
+{
+  "id": "banque-exemple",
+  "institution": "Banque Exemple (modèle)",
+  "start_url": "https://www.banque-exemple.ca/connexion",
+  "allowed_hosts": ["banque-exemple.ca"],
+  "logged_in": { "url_contains": "/tableau-de-bord" },
+  "steps": [
+    { "action": "goto", "url": "https://secure.banque-exemple.ca/releves" },
+    { "action": "wait_for", "selector": "#liste-comptes" },
+    { "action": "for_each_account", "selector": "#liste-comptes li", "steps": [
+      { "action": "select_period", "selector": "#periode", "format": "%Y-%m" },
+      { "action": "download", "target": { "text": "Télécharger (OFX)" }, "expect": "ofx" }
+    ]}
+  ]
+}

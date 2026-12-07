@@ -1,0 +1,15 @@
+node_modules/
+dist/
+dist-prototype/
+target/
+src-tauri/gen/
+*.db
+*.db-wal
+*.db-shm
+.env
+.env.*
+!.env.example
+.DS_Store
+*.tsbuildinfo
+src-tauri/pdfium/*
+!src-tauri/pdfium/LISEZMOI.md

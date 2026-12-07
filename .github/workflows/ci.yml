@@ -1,0 +1,86 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  confidentialite:
+    name: Aucune donnée personnelle
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Relevés, courriels, numéros de carte
+        run: node scripts/privacy-check.mjs
+      - name: Secrets (gitleaks)
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  core:
+    name: Cœur Rust (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-22.04, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: Swatinem/rust-cache@v2
+      - name: Lecteur PDF (PDFium)
+        run: node scripts/fetch-pdfium.mjs
+      - name: Tests
+        run: cargo test -p fin-core -p fin-pdf -p fin-browser
+        env:
+          PDFIUM_DIR: ${{ github.workspace }}/src-tauri/pdfium
+      - name: Clippy
+        run: cargo clippy -p fin-core -p fin-pdf -p fin-browser --all-targets -- -D warnings
+
+  app:
+    name: Application (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-22.04, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Dépendances Linux de Tauri
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf
+      - run: npm ci
+      - name: Lecteur PDF (PDFium)
+        run: npm run fetch:pdfium
+      - name: Interface
+        run: npm run build
+      - name: Compilation de l'application
+        run: cargo build -p smfinances
+      - name: Tests de l'import
+        run: cargo test -p smfinances

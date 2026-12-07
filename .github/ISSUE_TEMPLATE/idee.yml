@@ -1,0 +1,21 @@
+name: Idée
+description: Une fonction ou une amélioration.
+labels: ["idée", "à trier"]
+body:
+  - type: textarea
+    id: besoin
+    attributes:
+      label: Le besoin
+      description: Quel problème ça règle pour toi ?
+    validations:
+      required: true
+  - type: textarea
+    id: solution
+    attributes:
+      label: Ce que tu imagines
+  - type: checkboxes
+    id: prive
+    attributes:
+      label: Confidentialité
+      options:
+        - label: L'idée n'envoie pas de donnée non caviardée à une IA ou à Internet.

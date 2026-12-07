@@ -1,0 +1,36 @@
+name: Format de relevé non reconnu
+description: Un relevé de ta banque n'est pas lu correctement.
+labels: ["format de relevé", "à trier"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Ne joins jamais ton vrai relevé.** Dans l'app, l'état « non importé » ou « à vérifier » propose un **gabarit** : la mise en page avec chaque lettre et chiffre masqués. C'est tout ce qu'il faut.
+  - type: input
+    id: banque
+    attributes:
+      label: Banque et type de compte
+      placeholder: "RBC, carte de crédit"
+    validations:
+      required: true
+  - type: dropdown
+    id: etat
+    attributes:
+      label: État affiché dans l'app
+      options: ["non importé", "à vérifier (soldes qui ne concordent pas)", "importé mais transactions incorrectes"]
+    validations:
+      required: true
+  - type: textarea
+    id: gabarit
+    attributes:
+      label: Gabarit masqué
+      render: text
+    validations:
+      required: true
+  - type: checkboxes
+    id: prive
+    attributes:
+      label: Confidentialité
+      options:
+        - label: J'ai vérifié que le gabarit ne contient aucun nom, numéro, adresse ou montant réel.
+          required: true
