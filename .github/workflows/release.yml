@@ -52,7 +52,7 @@ jobs:
           if [[ "${{ matrix.args }}" == *x86_64-apple-darwin* ]]; then export PDFIUM_TARGET=mac-x64; fi
           if [[ "${{ matrix.args }}" == *aarch64-apple-darwin* ]]; then export PDFIUM_TARGET=mac-arm64; fi
           npm run fetch:pdfium
-      - uses: tauri-apps/tauri-action@v0
+      - uses: tauri-apps/tauri-action@v1
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
