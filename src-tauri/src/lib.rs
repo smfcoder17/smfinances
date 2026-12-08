@@ -263,6 +263,43 @@ fn app_version() -> &'static str {
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
+/// Vérifie chaque relevé d'un dossier sans l'importer. Le rapport ne contient aucune donnée :
+/// forme masquée du nom, type, nombre d'opérations, état du contrôle des soldes.
+pub fn verify(dir: &std::path::Path, out: &std::path::Path) -> std::io::Result<()> {
+    use std::fmt::Write as _;
+    let exe_dir = std::env::current_exe()?.parent().map(|p| p.join("pdfium"));
+    let engine = PdfEngine::load(exe_dir.as_deref());
+    let mut report = String::new();
+    let mask = |s: &str| -> String {
+        s.chars().map(|c| if c.is_ascii_digit() { '9' } else if c.is_alphabetic() { 'x' } else { c }).collect()
+    };
+    let files = import::collect(&[dir.to_path_buf()]);
+    let (mut ok, mut bad) = (0, 0);
+    for (i, f) in files.iter().enumerate() {
+        let name = mask(&f.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default());
+        let line = match &engine {
+            Err(e) => format!("lecteur PDF introuvable : {e}"),
+            Ok(engine) => match fin_pdf::extract_lines(engine, f) {
+                Err(e) => format!("illisible : {e}"),
+                Ok(pages) => match fin_pdf::parse_statement(&pages) {
+                    Err(e) => format!("non reconnu : {e}"),
+                    Ok(st) => format!(
+                        "{:?} · {} opérations · soldes {} · avertissements {}",
+                        st.kind,
+                        st.transactions.len(),
+                        match st.check.ok { Some(true) => "OK", Some(false) => "ÉCART", None => "absents" },
+                        st.warnings.len()
+                    ),
+                },
+            },
+        };
+        if line.contains("soldes OK") { ok += 1 } else { bad += 1 }
+        let _ = writeln!(report, "fichier {} ({}) : {}", i + 1, name, line);
+    }
+    let _ = writeln!(report, "\nTotal : {} fichiers, {} soldes vérifiés, {} autres.", files.len(), ok, bad);
+    std::fs::write(out, report)
+}
+
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
