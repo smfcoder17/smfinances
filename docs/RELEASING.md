@@ -16,7 +16,7 @@
 
 ## Signature des mises à jour
 
-Les mises à jour sont signées : l'app refuse un paquet qui n'est pas signé par la clé du projet. La clé publique est dans `src-tauri/tauri.conf.json` ; la clé privée est le secret `TAURI_SIGNING_PRIVATE_KEY` du dépôt. Sans elle, plus aucune mise à jour ne peut être publiée : garde-en une copie hors de GitHub.
+Les mises à jour sont signées : l'app refuse un paquet qui n'est pas signé par la clé du projet. La clé publique est dans `src-tauri/tauri.conf.json` ; la clé privée est le secret `TAURI_SIGNING_PRIVATE_KEY` du dépôt, et le mainteneur en garde une copie hors de GitHub. Sans elle, plus aucune mise à jour ne peut être publiée.
 
 ## Numéros
 

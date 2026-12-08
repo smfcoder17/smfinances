@@ -67,7 +67,7 @@
   },
   "plugins": {
     "updater": {
-      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDk5MDcwRjEwQURFNUM4MEQKUldRTnlPV3RFQThIbVliUEwwZkRhYlJHdHVCUFhPZ09TQjBJZnMyb2JnOGdjdlc5azZ0dWovYXgK",
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDI5MEQ5QkE0RTYxMDY0MDAKUldRQVpCRG1wSnNOS1ZKcEhtdEFMTEd4enFjRHFxbW5ZMFZNYWhobWNtb3NlTWJNOEJlb3ZJTmQK",
       "endpoints": [
         "https://github.com/smfcoder17/smfinances/releases/latest/download/latest.json"
       ],
