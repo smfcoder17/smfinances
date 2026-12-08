@@ -1,6 +1,8 @@
 import { useMemo, useState } from "react";
 import { Progress, Projection } from "../components/Charts";
-import { categories, goals, monthlyCost, monthlyIncome, monthlySpending, type Subscription } from "../data/mock";
+import { monthlyCost, type Subscription } from "../data/mock";
+import { useData } from "../lib/data";
+import Empty from "../components/Empty";
 import { money0 } from "../lib/format";
 
 const labels = ["déc.", "janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc."];
@@ -9,16 +11,30 @@ export default function Goals({ subs }: { subs: Subscription[] }) {
   const [cancelSubs, setCancelSubs] = useState(true);
   const [lessResto, setLessResto] = useState(false);
   const [raise, setRaise] = useState(false);
+  const { demo, hasData, categories, goals, monthlyIncome, monthlySpending } = useData();
 
-  const baseNet = monthlyIncome.at(-1)! - monthlySpending.at(-1)!;
+  const baseNet = (monthlyIncome.at(-1) ?? 0) - (monthlySpending.at(-1) ?? 0);
   const subsGain = subs.filter((s) => s.status !== "keep").reduce((s, x) => s + monthlyCost(x), 0);
-  const resto = categories.find((c) => c.name === "Restaurants")!.amount * 0.3;
+  const resto = (categories.find((c) => c.name === "Restaurants")?.amount ?? 0) * 0.3;
   const extra = (cancelSubs ? subsGain : 0) + (lessResto ? resto : 0) + (raise ? 100 : 0);
-  const start = 3250;
+  const start = demo ? 3250 : (goals[0]?.current ?? 0);
   const base = useMemo(() => labels.map((_, i) => start + baseNet * i), [baseNet]);
   const scen = useMemo(() => labels.map((_, i) => start + (baseNet + extra) * i), [baseNet, extra]);
   const goal = goals[0];
-  const monthsTo = (net: number) => (net <= 0 ? Infinity : Math.ceil((goal.target - start) / net));
+  const monthsTo = (net: number) => (net <= 0 || !goal ? Infinity : Math.ceil((goal.target - start) / net));
+
+  if (!demo && (!goal || !hasData)) {
+    return (
+      <div className="page">
+        <header className="page-head"><div><h1>Objectifs</h1></div></header>
+        <Empty title={goal ? "Il manque tes transactions" : "Aucun objectif pour l'instant"}>
+          {goal
+            ? "Importe tes relevés dans Transactions : l'app calculera ce qu'il te reste chaque mois et quand tu atteindras tes objectifs."
+            : "Ajoute tes objectifs dans Réglages, section « Ta situation ». Les projections se calculent ensuite avec tes vraies transactions."}
+        </Empty>
+      </div>
+    );
+  }
 
   return (
     <div className="page">

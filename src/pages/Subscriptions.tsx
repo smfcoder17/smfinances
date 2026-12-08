@@ -1,3 +1,4 @@
+import Empty from "../components/Empty";
 import { monthlyCost, type SubStatus, type Subscription } from "../data/mock";
 import { money } from "../lib/format";
 
@@ -8,6 +9,16 @@ export default function Subscriptions({ subs, setStatus }: { subs: Subscription[
   const savings = subs.filter((s) => s.status === "cancel").reduce((s, x) => s + monthlyCost(x), 0);
   const review = subs.filter((s) => s.status === "review").reduce((s, x) => s + monthlyCost(x), 0);
   const sorted = [...subs].sort((a, b) => monthlyCost(b) - monthlyCost(a));
+  if (!subs.length) {
+    return (
+      <div className="page">
+        <header className="page-head"><div><h1>Abonnements</h1></div></header>
+        <Empty title="Aucun abonnement détecté pour l'instant">
+          Après l'import de tes relevés, l'app repère seule les paiements qui reviennent chaque semaine, chaque mois ou chaque année, sans IA. Il faut au moins trois paiements d'un même marchand (deux pour un abonnement annuel).
+        </Empty>
+      </div>
+    );
+  }
   return (
     <div className="page">
       <header className="page-head">

@@ -4,6 +4,12 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Versions : [S
 
 ## [Non publié]
 
+## [0.2.1] - 2026-12-08
+
+### Corrigé
+- L'app de bureau n'affiche plus aucune donnée de démonstration : chaque page montre tes vraies données ou un écran vide qui invite à importer. Les exemples inventés restent réservés à la démo web.
+- L'accueil, les objectifs et les abonnements sont calculés à partir de tes transactions importées.
+
 ## [0.2.0] - 2026-12-07
 
 ### Ajouté

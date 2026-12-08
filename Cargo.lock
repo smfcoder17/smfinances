@@ -1267,7 +1267,7 @@ dependencies = [
 
 [[package]]
 name = "fin-browser"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "chromiumoxide",
  "chrono",
@@ -1280,7 +1280,7 @@ dependencies = [
 
 [[package]]
 name = "fin-core"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "chrono",
  "getrandom 0.3.4",
@@ -1298,7 +1298,7 @@ dependencies = [
 
 [[package]]
 name = "fin-pdf"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "chrono",
  "fin-core",
@@ -4192,7 +4192,7 @@ checksum = "3244542535d5de959d90ec55d1b5ff0fd2bb7b1310223907d5f11932847f7b59"
 
 [[package]]
 name = "smfinances"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "chrono",
  "fin-browser",

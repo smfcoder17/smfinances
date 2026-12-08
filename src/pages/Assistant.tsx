@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { categories, goals, monthlyCost, monthlyIncome, monthlySpending, type SubStatus, type Subscription, type Txn } from "../data/mock";
-import { redactPreview } from "../lib/api";
+import { inTauri, redactPreview } from "../lib/api";
+import Empty from "../components/Empty";
 import { redact, type Redacted, type Term } from "../lib/redact";
 import { categorize } from "../lib/categorize";
 import { suggestCategory } from "../lib/ai-mock";
@@ -14,10 +15,24 @@ NAS 046 454 286 · jean.exemple@courriel.ca · (514) 555-0199
 2026-11-03 NETFLIX.COM            -16,99 $
 2026-11-05 Virement de Marie Exemple  +450,00 $ réf. 81234-5678901`;
 
-export default function Assistant({ subs, setStatus, brain, terms, txns, setTxns, allowWrites, setAllowWrites }: {
+type Props = {
   subs: Subscription[]; setStatus: (id: string, s: SubStatus) => void; brain: Brain; terms: Term[];
   txns: Txn[]; setTxns: (f: (t: Txn[]) => Txn[]) => void; allowWrites: boolean; setAllowWrites: (v: boolean) => void;
-}) {
+};
+
+export default function Assistant(props: Props) {
+  if (!inTauri) return <AssistantDemo {...props} />;
+  return (
+    <div className="page">
+      <header className="page-head"><div><h1>Assistant</h1></div></header>
+      <Empty title="Le cerveau arrive dans la prochaine version">
+        Bientôt, tu pourras choisir Ollama ou Claude et lui poser tes questions. Il ne verra que des totaux et des libellés caviardés, jamais tes relevés. Ses consignes sont déjà visibles dans Réglages, section « Ta situation ».
+      </Empty>
+    </div>
+  );
+}
+
+function AssistantDemo({ subs, setStatus, brain, terms, txns, setTxns, allowWrites, setAllowWrites }: Props) {
   const [actions, setActions] = useState<Action[]>([]);
   const log = (text: string, undo: () => void) => setActions((a) => [{ id: Date.now() + Math.random(), text, undo }, ...a]);
   const [msgs, setMsgs] = useState<Msg[]>([
