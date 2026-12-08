@@ -34,7 +34,7 @@ export interface Dashboard {
   transactions: number;
   last_date: string | null;
 }
-export interface OllamaModel { name: string; size: number; details?: { parameter_size?: string; family?: string } | null }
+export interface OllamaModel { name: string; size: number; details?: { parameter_size?: string; family?: string } | null; remote_host?: string | null }
 export interface Goal { name: string; target: number; deadline: string; priority: number }
 export interface Profile {
   country: string; region: string; age_range: string; household: string; dependents: number;

@@ -103,6 +103,9 @@ struct OllamaModel {
     size: u64,
     #[serde(default)]
     details: Option<serde_json::Value>,
+    /// Présent pour les modèles « cloud » d'Ollama (exécutés chez Ollama, pas sur le PC).
+    #[serde(default)]
+    remote_host: Option<String>,
 }
 
 #[derive(Deserialize)]

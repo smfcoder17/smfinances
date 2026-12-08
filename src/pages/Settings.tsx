@@ -45,7 +45,8 @@ export default function Settings({ brain, setBrain, terms, setTerms }: {
     }
   }, [ollamaUrl]);
   useEffect(() => { if (isOllama) refreshModels(); }, [isOllama]); // eslint-disable-line react-hooks/exhaustive-deps
-  const shown = (models ?? []).filter((m) => (brain.provider === "ollama-cloud") === /cloud/i.test(m.name));
+  const isCloud = (m: OllamaModel) => !!m.remote_host || /cloud/i.test(m.name);
+  const shown = (models ?? []).filter((m) => (brain.provider === "ollama-cloud") === isCloud(m));
 
   const choose = (provider: Provider) => {
     if (provider !== "ollama-local" && strict) return;
