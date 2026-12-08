@@ -12,6 +12,7 @@ import type { Rule } from "./lib/categorize";
 import type { Term } from "./lib/redact";
 import { inTauri } from "./lib/api";
 import { DataProvider, useData } from "./lib/data";
+import UpdateBanner from "./components/UpdateBanner";
 
 export type Page = "home" | "accounts" | "txns" | "statements" | "subs" | "goals" | "assistant" | "settings";
 export type Provider = "ollama-local" | "ollama-cloud" | "claude-api" | "claude-desktop";
@@ -39,7 +40,16 @@ function Shell() {
   // Recharger les totaux quand on revient à une page de synthèse (après un import, par exemple).
   const { reload } = data;
   useEffect(() => { if (inTauri && page !== "txns") reload().catch(() => {}); }, [page, reload]);
-  const [brain, setBrain] = useState<Brain>({ provider: "ollama-local", model: "qwen3:8b", label: "Ollama local · qwen3:8b" });
+  const [brain, setBrainState] = useState<Brain>(() => {
+    try {
+      const saved = localStorage.getItem("brain");
+      if (saved) return JSON.parse(saved);
+    } catch { /* ignoré */ }
+    return inTauri
+      ? { provider: "ollama-local", model: "", label: "Ollama local · aucun modèle choisi" }
+      : { provider: "ollama-local", model: "qwen3:8b", label: "Ollama local · qwen3:8b" };
+  });
+  const setBrain = (b: Brain) => { setBrainState(b); try { localStorage.setItem("brain", JSON.stringify(b)); } catch { /* ignoré */ } };
   const [terms, setTerms] = useState<Term[]>(inTauri ? [] : [
     { value: "Jean Exemple", kind: "person" },
     { value: "Marie Exemple", kind: "person" },
@@ -73,6 +83,7 @@ function Shell() {
         </div>
       </aside>
       <main>
+        <UpdateBanner />
         {page === "home" && <Home subs={subs} go={setPage} />}
         {page === "accounts" && <Accounts go={setPage} />}
         {page === "txns" && <Transactions txns={txns} setTxns={setTxns} rules={rules} setRules={setRules} terms={terms} />}

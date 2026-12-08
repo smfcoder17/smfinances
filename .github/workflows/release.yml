@@ -1,7 +1,8 @@
 name: Publication
 
-# Construit les installeurs (Windows, macOS, Linux) et les dépose dans une version brouillon.
-# Déclenchement : pousser une étiquette vX.Y.Z, ou lancer à la main depuis l'onglet Actions.
+# Construit les installeurs signés pour la mise à jour automatique (Windows, macOS, Linux).
+# Étiquette vX.Y.Z : version publiée, proposée aux apps installées (latest.json).
+# Lancement à la main (onglet Actions) : version brouillon, pour tester avant de publier.
 on:
   push:
     tags: ["v*"]
@@ -55,10 +56,13 @@ jobs:
       - uses: tauri-apps/tauri-action@v0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         with:
           tagName: ${{ github.ref_type == 'tag' && github.ref_name || format('v{0}', '__VERSION__') }}
           releaseName: "SMFinances v__VERSION__"
-          releaseBody: "Voir CHANGELOG.md. Sous Windows, télécharge le fichier se terminant par -setup.exe et double-clique dessus."
-          releaseDraft: true
-          prerelease: true
+          releaseBody: "Voir CHANGELOG.md. Première installation sous Windows : télécharge le fichier se terminant par -setup.exe et double-clique dessus. Ensuite, l'app se met à jour toute seule."
+          releaseDraft: ${{ github.ref_type != 'tag' }}
+          prerelease: false
+          includeUpdaterJson: true
           args: ${{ matrix.args }}

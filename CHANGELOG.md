@@ -9,6 +9,12 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Versions : [S
 ### Corrigé
 - L'app de bureau n'affiche plus aucune donnée de démonstration : chaque page montre tes vraies données ou un écran vide qui invite à importer. Les exemples inventés restent réservés à la démo web.
 - L'accueil, les objectifs et les abonnements sont calculés à partir de tes transactions importées.
+- Le résultat du dernier import reste affiché après un changement de page ou un redémarrage.
+- La liste des modèles Ollama vient de ton Ollama (modèles réellement installés).
+
+### Ajouté
+- Mise à jour automatique : l'app propose la nouvelle version et s'installe d'un clic, sans réinstaller.
+- Transactions groupées par mois, avec recherche, filtres (mois, compte, catégorie) et pages de 50.
 
 ## [0.2.0] - 2026-12-07
 

@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+import { desktop, inTauri, type OllamaModel } from "../lib/api";
 import type { Term } from "../lib/redact";
 import type { Brain, Provider } from "../App";
 import ProfilePanel from "../components/ProfilePanel";
@@ -26,13 +27,32 @@ export default function Settings({ brain, setBrain, terms, setTerms }: {
   const [kind, setKind] = useState<Term["kind"]>("person");
   const [strict, setStrict] = useState(brain.provider === "ollama-local");
   const [copied, setCopied] = useState(false);
+  const [ollamaUrl, setOllamaUrl] = useState(() => localStorage.getItem("ollama-url") ?? "http://localhost:11434");
+  const [models, setModels] = useState<OllamaModel[] | null>(inTauri ? null : OLLAMA_MODELS.map((name) => ({ name, size: 0 })));
+  const [ollamaErr, setOllamaErr] = useState("");
+  const isOllama = brain.provider === "ollama-local" || brain.provider === "ollama-cloud";
+
+  // La liste vient de ton Ollama (/api/tags) : ce sont les modèles réellement installés.
+  const refreshModels = useCallback(async () => {
+    if (!inTauri) return;
+    setOllamaErr("");
+    localStorage.setItem("ollama-url", ollamaUrl);
+    try {
+      setModels(await desktop.ollamaModels(ollamaUrl));
+    } catch (e) {
+      setModels([]);
+      setOllamaErr(String(e));
+    }
+  }, [ollamaUrl]);
+  useEffect(() => { if (isOllama) refreshModels(); }, [isOllama]); // eslint-disable-line react-hooks/exhaustive-deps
+  const shown = (models ?? []).filter((m) => (brain.provider === "ollama-cloud") === /cloud/i.test(m.name));
 
   const choose = (provider: Provider) => {
     if (provider !== "ollama-local" && strict) return;
-    const model = provider.startsWith("ollama") ? OLLAMA_MODELS[0] : provider === "claude-api" ? CLAUDE_MODELS[1].id : "";
+    const model = provider.startsWith("ollama") ? "" : provider === "claude-api" ? CLAUDE_MODELS[1].id : "";
     const label = {
-      "ollama-local": `Ollama local · ${model}`,
-      "ollama-cloud": `Ollama Cloud · ${model}`,
+      "ollama-local": "Ollama local · choisis un modèle",
+      "ollama-cloud": "Ollama Cloud · choisis un modèle",
       "claude-api": `Claude API · ${model}`,
       "claude-desktop": "Claude Desktop (ton abonnement)",
     }[provider];
@@ -65,20 +85,35 @@ export default function Settings({ brain, setBrain, terms, setTerms }: {
           <span><b>Mode local strict</b> : seul un modèle sur ton PC peut être utilisé.</span>
         </label>
         <div className="options">
-          {option("ollama-local", "Ollama sur ton PC", "Aucune donnée ne quitte ton ordinateur. Adresse : http://localhost:11434", false)}
-          {option("ollama-cloud", "Ollama Cloud", "Modèles plus gros hébergés par Ollama, avec ta clé API. Reçoit le texte caviardé.", true)}
+          {option("ollama-local", "Ollama sur ton PC", "Aucune donnée ne quitte ton ordinateur.", false)}
+          {option("ollama-cloud", "Ollama Cloud", "Les modèles « cloud » de ton Ollama (connecté à ton compte Ollama). Reçoivent le texte caviardé.", true)}
           {option("claude-api", "Claude par clé API", "Ta propre clé Anthropic, facturée à ton compte. Reçoit le texte caviardé.", true)}
           {option("claude-desktop", "Claude Desktop avec ton abonnement", "Claude Desktop se branche aux outils de l'app (MCP) : lit les données anonymisées, met à jour le classement. Méthode permise par Anthropic.", true)}
         </div>
         {(brain.provider === "ollama-local" || brain.provider === "ollama-cloud") && (
-          <div className="field">
-            <label>Modèle Ollama</label>
-            <select value={brain.model} onChange={(e) => setModel(e.target.value)}>
-              {OLLAMA_MODELS.map((m) => <option key={m}>{m}</option>)}
-            </select>
-            <button className="btn small">Actualiser la liste</button>
-            {brain.provider === "ollama-cloud" && <input type="password" placeholder="Clé API Ollama (gardée dans le trousseau du système)" />}
-          </div>
+          <>
+            <div className="field">
+              <label>Adresse d'Ollama</label>
+              <input value={ollamaUrl} onChange={(e) => setOllamaUrl(e.target.value)} />
+              <button className="btn small" onClick={refreshModels}>Actualiser la liste</button>
+            </div>
+            <div className="field">
+              <label>Modèle</label>
+              <select value={brain.model} onChange={(e) => setModel(e.target.value)} disabled={!shown.length}>
+                <option value="" disabled>{models === null ? "Lecture de tes modèles…" : shown.length ? "Choisis un modèle" : "Aucun modèle trouvé"}</option>
+                {shown.map((m) => (
+                  <option key={m.name} value={m.name}>
+                    {m.name}{m.details?.parameter_size ? ` · ${m.details.parameter_size}` : ""}{m.size ? ` · ${(m.size / 1e9).toFixed(1)} Go` : ""}
+                  </option>
+                ))}
+              </select>
+            </div>
+            {ollamaErr && <p className="small warn-text">{ollamaErr}. Vérifie qu'Ollama est lancé.</p>}
+            {models && !ollamaErr && (
+              <p className="muted small">{models.length} modèle(s) installé(s) dans ton Ollama{brain.provider === "ollama-cloud" ? ", dont " + shown.length + " « cloud »" : ""}.</p>
+            )}
+            {!inTauri && <p className="muted small">Démo web : noms d'exemple. L'app de bureau lit les modèles réellement installés.</p>}
+          </>
         )}
         {brain.provider === "claude-api" && (
           <div className="field">
@@ -89,7 +124,8 @@ export default function Settings({ brain, setBrain, terms, setTerms }: {
             <input type="password" placeholder="Clé API Anthropic (gardée dans le trousseau du système)" />
           </div>
         )}
-        {brain.provider === "claude-desktop" && (
+        {brain.provider === "claude-desktop" && inTauri && <p className="muted small">Le serveur MCP de l'app arrive dans une prochaine version.</p>}
+        {brain.provider === "claude-desktop" && !inTauri && (
           <div className="field col">
             <p className="small">Dans Claude Desktop, ouvre Réglages › Développeur › Modifier la config, et ajoute :</p>
             <pre className="payload">{MCP_CONFIG}</pre>
@@ -122,25 +158,29 @@ export default function Settings({ brain, setBrain, terms, setTerms }: {
       </section>
 
       <section className="panel">
-        <h2>Courriels (abonnements)</h2>
+        <h2>Courriels (abonnements) {inTauri && <span className="chip">bientôt</span>}</h2>
         <p className="muted small">Lecture seule par IMAP, avec un mot de passe d'application. Seuls les reçus et avis de renouvellement sont lus, sur ton PC.</p>
-        <div className="field">
-          <input placeholder="Adresse courriel" />
-          <input type="password" placeholder="Mot de passe d'application" />
-          <button className="btn small">Tester</button>
-        </div>
+        {!inTauri && (
+          <div className="field">
+            <input placeholder="Adresse courriel" />
+            <input type="password" placeholder="Mot de passe d'application" />
+            <button className="btn small">Tester</button>
+          </div>
+        )}
       </section>
 
       <ProfilePanel />
 
       <section className="panel">
         <h2>Données</h2>
-        <p className="muted small">Coffre chiffré (AES-256), clé dans le trousseau du système.</p>
-        <div className="field">
-          <button className="btn small">Sauvegarde chiffrée</button>
-          <button className="btn small">Voir le journal des envois</button>
-          <button className="btn small danger">Tout effacer</button>
-        </div>
+        <p className="muted small">Coffre chiffré (AES-256), clé dans le trousseau du système. Sauvegarde, journal des envois et effacement : {inTauri ? "bientôt." : "démo."}</p>
+        {!inTauri && (
+          <div className="field">
+            <button className="btn small">Sauvegarde chiffrée</button>
+            <button className="btn small">Voir le journal des envois</button>
+            <button className="btn small danger">Tout effacer</button>
+          </div>
+        )}
       </section>
     </div>
   );

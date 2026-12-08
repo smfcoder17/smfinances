@@ -72,7 +72,65 @@ fn vault_status(state: tauri::State<'_, AppState>) -> VaultStatus {
 fn import_paths(state: tauri::State<'_, AppState>, paths: Vec<String>) -> Res<import::ImportReport> {
     let engine = PdfEngine::load(state.pdfium_dir.as_deref()).ok();
     let paths: Vec<PathBuf> = paths.into_iter().map(PathBuf::from).collect();
-    with_vault(&state, |v| Ok(import::import(v, engine.as_ref(), &paths)))
+    with_vault(&state, |v| {
+        let mut report = import::import(v, engine.as_ref(), &paths);
+        if engine.is_none() {
+            report.files.iter_mut().filter(|f| f.file.to_lowercase().ends_with(".pdf")).for_each(|f| {
+                f.message = format!("{} (lecteur PDF introuvable : réinstalle l'app)", f.message);
+            });
+        }
+        // Gardé au coffre pour le réafficher après un changement de page ou un redémarrage.
+        if let Ok(json) = serde_json::to_string(&report) {
+            let _ = v.set_setting("dernier_import", &json);
+        }
+        Ok(report)
+    })
+}
+
+/// Résultat du dernier import, tel qu'enregistré au coffre.
+#[tauri::command]
+fn last_import(state: tauri::State<'_, AppState>) -> Res<Option<serde_json::Value>> {
+    with_vault(&state, |v| {
+        let raw = v.setting("dernier_import").map_err(|e| e.to_string())?;
+        Ok(raw.and_then(|r| serde_json::from_str(&r).ok()))
+    })
+}
+
+#[derive(Serialize, Deserialize)]
+struct OllamaModel {
+    name: String,
+    #[serde(default)]
+    size: u64,
+    #[serde(default)]
+    details: Option<serde_json::Value>,
+}
+
+#[derive(Deserialize)]
+struct OllamaTags {
+    models: Vec<OllamaModel>,
+}
+
+/// Modèles réellement installés dans Ollama (`/api/tags`). Aucune donnée n'est envoyée.
+#[tauri::command(async)]
+fn ollama_models(base_url: String) -> Res<Vec<OllamaModel>> {
+    let base = base_url.trim().trim_end_matches('/');
+    if !(base.starts_with("http://") || base.starts_with("https://")) {
+        return Err("adresse Ollama invalide : elle doit commencer par http:// ou https://".into());
+    }
+    let agent: ureq::Agent = ureq::Agent::config_builder()
+        .timeout_global(Some(std::time::Duration::from_secs(4)))
+        .build()
+        .into();
+    let tags: OllamaTags = agent
+        .get(&format!("{base}/api/tags"))
+        .call()
+        .map_err(|e| format!("Ollama ne répond pas à {base} : {e}"))?
+        .body_mut()
+        .read_json()
+        .map_err(|e| format!("réponse d'Ollama illisible : {e}"))?;
+    let mut models = tags.models;
+    models.sort_by(|a, b| a.name.cmp(&b.name));
+    Ok(models)
 }
 
 /// Gabarit d'un relevé PDF : la mise en page, chaque lettre et chiffre masqués.
@@ -208,6 +266,8 @@ fn app_version() -> &'static str {
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
+        .plugin(tauri_plugin_process::init())
         .setup(|app| {
             let data = app.path().app_data_dir()?;
             std::fs::create_dir_all(&data)?;
@@ -238,6 +298,8 @@ pub fn run() {
             categories,
             get_dashboard,
             statement_template,
+            last_import,
+            ollama_models,
             get_profile,
             save_profile,
             agent_instructions,
