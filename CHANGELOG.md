@@ -4,6 +4,22 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Versions : [S
 
 ## [Non publié]
 
+## [0.3.0] - 2026-12-08
+
+### Corrigé
+- L'app de bureau n'affiche plus aucune donnée de démonstration : chaque page montre tes vraies données ou un écran vide qui invite à importer. Les exemples inventés restent réservés à la démo web.
+- L'accueil, les objectifs et les abonnements sont calculés à partir de tes transactions importées.
+- Le résultat du dernier import reste affiché après un changement de page ou un redémarrage.
+- La liste des modèles Ollama vient de ton Ollama (modèles réellement installés).
+
+- Relevés RBC réels : compte-chèques et épargne (dates sans point, une date par jour, soldes négatifs entre parenthèses), carte de crédit (deux dates, « 1 1 DEC », montants suivis de « $ », sommaire à droite) et marge de crédit (montants à l'anglaise, solde dû). Bande de codes en marge gauche et virgule décimale décalée ignorées.
+- Un relevé déjà importé (ex. « relevé (1).pdf ») est signalé comme doublon.
+
+### Ajouté
+- `smfinances --verifier <dossier> <rapport.txt>` : contrôle les relevés sans les importer ; le rapport ne contient aucune donnée.
+- Mise à jour automatique : l'app propose la nouvelle version et s'installe d'un clic, sans réinstaller.
+- Transactions groupées par mois, avec recherche, filtres (mois, compte, catégorie) et pages de 50.
+
 ## [0.2.0] - 2026-12-07
 
 ### Ajouté

@@ -1,5 +1,8 @@
 import { useEffect, useState } from "react";
 import { banks } from "../data/mock";
+import { inTauri } from "../lib/api";
+import Empty from "../components/Empty";
+import type { Page } from "../App";
 
 type Phase = "idle" | "opening" | "login" | "running" | "done";
 const STEPS = [
@@ -10,7 +13,19 @@ const STEPS = [
   "Ranger les transactions dans le coffre chiffré",
 ];
 
-export default function Statements() {
+export default function Statements({ go }: { go: (p: Page) => void }) {
+  if (!inTauri) return <StatementsDemo />;
+  return (
+    <div className="page">
+      <header className="page-head"><div><h1>Relevés</h1></div></header>
+      <Empty title="Téléchargement automatique : bientôt" action={<button className="btn primary" onClick={() => go("txns")}>Importer mes relevés</button>}>
+        Bientôt, tu te connecteras toi-même à ta banque dans l'app, puis elle téléchargera les relevés de la période. En attendant, télécharge tes relevés PDF depuis le site de ta banque et importe le dossier dans Transactions.
+      </Empty>
+    </div>
+  );
+}
+
+function StatementsDemo() {
   const [current, setCurrent] = useState<string | null>(null);
   const [phase, setPhase] = useState<Phase>("idle");
   const [step, setStep] = useState(0);

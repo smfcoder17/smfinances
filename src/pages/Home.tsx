@@ -1,6 +1,8 @@
 import { useMemo, useState } from "react";
 import { BarLabels, Bars, Progress, Spark } from "../components/Charts";
-import { categories, goals, isLiability, monthlyCost, monthlyIncome, monthlySpending, months, type Subscription } from "../data/mock";
+import { isLiability, monthlyCost, type Subscription } from "../data/mock";
+import { useData } from "../lib/data";
+import Empty from "../components/Empty";
 import { money, money0, pct } from "../lib/format";
 import type { Page } from "../App";
 import { useAccounts } from "../lib/useData";
@@ -30,7 +32,8 @@ function save(v: { order: Tile[]; hidden: string[] }) {
 }
 
 export default function Home({ subs, go }: { subs: Subscription[]; go: (p: Page) => void }) {
-  const { accounts } = useAccounts();
+  const { accounts, dash } = useAccounts();
+  const { demo, loaded, hasData, categories, goals, monthlyIncome, monthlySpending, months } = useData();
   const [state, setState] = useState(load);
   const [editing, setEditing] = useState(false);
   const [ask, setAsk] = useState("");
@@ -42,8 +45,9 @@ export default function Home({ subs, go }: { subs: Subscription[]; go: (p: Page)
   const cash = accounts.filter((a) => a.kind === "chequing" || a.kind === "savings").reduce((s, a) => s + a.balance, 0);
   const subsMonthly = subs.reduce((s, x) => s + monthlyCost(x), 0);
   const toCancel = subs.filter((s) => s.status !== "keep");
-  const spendDelta = monthlySpending.at(-1)! / monthlySpending.at(-2)! - 1;
-  const maxCat = Math.max(...categories.map((c) => c.amount));
+  const prev = monthlySpending.at(-2) ?? 0;
+  const spendDelta = prev ? (monthlySpending.at(-1) ?? 0) / prev - 1 : 0;
+  const maxCat = Math.max(1, ...categories.map((c) => c.amount));
 
   const move = (i: number, d: number) => {
     const order = [...state.order];
@@ -74,7 +78,8 @@ export default function Home({ subs, go }: { subs: Subscription[]; go: (p: Page)
 
   const body = (t: Tile) => {
     if (t.custom) {
-      const c = categories.find((x) => x.name === t.custom!.category)!;
+      const c = categories.find((x) => x.name === t.custom!.category);
+      if (!c) return <p className="muted small">Pas encore de dépenses dans cette catégorie.</p>;
       const avg = c.history.reduce((a, b) => a + b, 0) / c.history.length;
       return (
         <>
@@ -111,7 +116,7 @@ export default function Home({ subs, go }: { subs: Subscription[]; go: (p: Page)
       case "spending":
         return (
           <>
-            <div className="big">{money0(monthlySpending.at(-1)!)}<span className={`delta ${spendDelta > 0 ? "up" : "down"}`}>{pct(spendDelta)}</span></div>
+            <div className="big">{money0(monthlySpending.at(-1) ?? 0)}<span className={`delta ${spendDelta > 0 ? "up" : "down"}`}>{pct(spendDelta)}</span></div>
             <Bars labels={months} values={monthlySpending} compare={monthlyIncome} />
             <BarLabels labels={months} />
             <p className="muted small">Trait fin : revenus du mois. Barre bleue : mois en cours.</p>
@@ -140,6 +145,7 @@ export default function Home({ subs, go }: { subs: Subscription[]; go: (p: Page)
         );
       case "goal": {
         const g = goals[0];
+        if (!g) return <p className="muted small">Aucun objectif. <button className="link" onClick={() => go("settings")}>En ajouter un dans Réglages →</button></p>;
         return (
           <>
             <div className="row-between"><b>{g.name}</b><span className="muted small">d'ici {g.deadline}</span></div>
@@ -155,25 +161,42 @@ export default function Home({ subs, go }: { subs: Subscription[]; go: (p: Page)
 
   const visible = useMemo(() => state.order.filter((t) => editing || !state.hidden.includes(t.id)), [state, editing]);
 
+  if (!demo && loaded && !hasData) {
+    return (
+      <div className="page">
+        <header className="page-head"><div><h1>Accueil</h1></div></header>
+        <Empty title="Ton tableau de bord est vide" action={<button className="btn primary" onClick={() => go("txns")}>Importer mes relevés</button>}>
+          Importe tes relevés (un dossier entier de PDF, CSV ou OFX) : ils sont lus sur ton PC, sans IA. Tes comptes, tes dépenses et tes abonnements apparaîtront ici.
+        </Empty>
+      </div>
+    );
+  }
+
+  const updatedLabel = demo
+    ? "Mis à jour le 2 novembre 2026 · 8 comptes"
+    : `${dash?.last_date ? `Dernière transaction le ${dash.last_date}` : "Aucune transaction"} · ${accounts.length} compte${accounts.length > 1 ? "s" : ""}`;
+
   return (
     <div className="page">
       <header className="page-head">
         <div>
           <h1>Accueil</h1>
-          <p className="muted">Mis à jour le 2 novembre 2026 · 8 comptes</p>
+          <p className="muted">{updatedLabel}</p>
         </div>
         <div className="actions">
           <button className="btn" onClick={() => setEditing(!editing)}>{editing ? "Terminé" : "Personnaliser"}</button>
-          <button className="btn primary" onClick={() => go("statements")}>Mettre à jour mes comptes</button>
+          <button className="btn primary" onClick={() => go(demo ? "statements" : "txns")}>Mettre à jour mes comptes</button>
         </div>
       </header>
 
-      <div className="banner">
-        <div>
-          <b>Relevés de novembre disponibles.</b> 3 banques à mettre à jour. Tu te connectes, l'app télécharge les relevés.
+      {demo && (
+        <div className="banner">
+          <div>
+            <b>Relevés de novembre disponibles.</b> 3 banques à mettre à jour. Tu te connectes, l'app télécharge les relevés.
+          </div>
+          <button className="btn small" onClick={() => go("statements")}>Commencer</button>
         </div>
-        <button className="btn small" onClick={() => go("statements")}>Commencer</button>
-      </div>
+      )}
 
       <div className="ask">
         <input value={ask} onChange={(e) => setAsk(e.target.value)} onKeyDown={(e) => e.key === "Enter" && askView()} placeholder="Demande une vue, ex. « mes dépenses de restaurant sur 6 mois »" aria-label="Demander une vue" />

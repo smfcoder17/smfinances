@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { CATEGORIES, type Txn } from "../data/mock";
 import { categorize, merchantKey, type Rule } from "../lib/categorize";
 import { parseFile } from "../lib/ingest";
@@ -27,6 +27,12 @@ export default function Transactions({ txns: webTxns, setTxns: setWebTxns, rules
   const [deskTxns, setDeskTxns] = useState<Txn[]>([]);
   const [deskRules, setDeskRules] = useState<Rule[]>([]);
   const [filter, setFilter] = useState("");
+  const [month, setMonth] = useState("");
+  const [account, setAccount] = useState("");
+  const [q, setQ] = useState("");
+  const [page, setPage] = useState(0);
+  const [allReports, setAllReports] = useState(false);
+  const PAGE = 50;
   const input = useRef<HTMLInputElement>(null);
 
   const txns = inTauri ? deskTxns : webTxns;
@@ -59,6 +65,7 @@ export default function Transactions({ txns: webTxns, setTxns: setWebTxns, rules
   useEffect(() => {
     if (!inTauri) return;
     reload().catch((e) => setMsg(String(e)));
+    desktop.lastImport().then((r) => r && setReports(r.files)).catch(() => {});
     let off: (() => void) | undefined;
     desktop.onDrop(importPaths, setOver).then((u) => (off = u));
     return () => off?.();
@@ -70,7 +77,32 @@ export default function Transactions({ txns: webTxns, setTxns: setWebTxns, rules
     return m;
   }, [txns, terms]);
   const uncategorized = txns.filter((t) => !t.category).length;
-  const shown = filter ? txns.filter((t) => (filter === "__todo" ? !t.category : t.category === filter)) : txns;
+  const monthsList = useMemo(() => [...new Set(txns.map((t) => t.date.slice(0, 7)))].sort().reverse(), [txns]);
+  const accountsList = useMemo(() => [...new Set(txns.map((t) => t.account))].sort(), [txns]);
+  const shown = useMemo(() => {
+    const needle = q.trim().toLowerCase();
+    return txns
+      .filter((t) => !filter || (filter === "__todo" ? !t.category : t.category === filter))
+      .filter((t) => !month || t.date.startsWith(month))
+      .filter((t) => !account || t.account === account)
+      .filter((t) => !needle || t.raw.toLowerCase().includes(needle))
+      .sort((a, b) => b.date.localeCompare(a.date));
+  }, [txns, filter, month, account, q]);
+  useEffect(() => setPage(0), [filter, month, account, q]);
+  const pages = Math.max(1, Math.ceil(shown.length / PAGE));
+  const pageRows = shown.slice(page * PAGE, page * PAGE + PAGE);
+  const monthLabel = (ym: string) => new Date(ym + "-15T12:00").toLocaleDateString("fr-CA", { month: "long", year: "numeric" });
+  const monthTotals = useMemo(() => {
+    const m = new Map<string, { in: number; out: number; n: number }>();
+    for (const t of shown) {
+      const k = t.date.slice(0, 7);
+      const v = m.get(k) ?? { in: 0, out: 0, n: 0 };
+      if (t.amount > 0) v.in += t.amount; else v.out += -t.amount;
+      v.n++;
+      m.set(k, v);
+    }
+    return m;
+  }, [shown]);
 
   // Prototype web : lecture CSV/OFX dans le navigateur.
   const ingestWeb = async (files: FileList | File[]) => {
@@ -188,11 +220,21 @@ export default function Transactions({ txns: webTxns, setTxns: setWebTxns, rules
       </div>
 
       {msg && <p className="small ask-msg">{msg}</p>}
-      {reports.length > 0 && (
+      {reports.length > 0 && (() => {
+        const order = { failed: 0, mismatch: 1, unchecked: 2, ok: 3 } as const;
+        const sorted = [...reports].sort((a, b) => order[a.status] - order[b.status]);
+        const count = (st: FileReport["status"]) => reports.filter((r) => r.status === st).length;
+        const list = allReports ? sorted : sorted.slice(0, 8);
+        return (
+        <>
+        <p className="small">
+          <b>Dernier import :</b> {reports.length} fichiers · {count("ok")} soldes vérifiés · {count("unchecked")} importés · {count("mismatch")} à vérifier · {count("failed")} non importés
+          {reports.length > 8 && <> · <button className="link" onClick={() => setAllReports(!allReports)}>{allReports ? "réduire" : "tout voir"}</button></>}
+        </p>
         <table className="table reports-table">
           <thead><tr><th>Fichier</th><th>Compte</th><th className="num">Transactions</th><th>État</th></tr></thead>
           <tbody>
-            {reports.map((r, i) => (
+            {list.map((r, i) => (
               <tr key={i} className={`st-${r.status}`}>
                 <td>{r.file}</td>
                 <td className="small muted">{r.account ?? ""}</td>
@@ -206,10 +248,21 @@ export default function Transactions({ txns: webTxns, setTxns: setWebTxns, rules
             ))}
           </tbody>
         </table>
-      )}
+        </>
+        );
+      })()}
 
       <div className="filters">
-        <select value={filter} onChange={(e) => setFilter(e.target.value)} aria-label="Filtrer">
+        <input className="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Rechercher un libellé" aria-label="Rechercher" />
+        <select value={month} onChange={(e) => setMonth(e.target.value)} aria-label="Mois">
+          <option value="">Tous les mois</option>
+          {monthsList.map((m) => <option key={m} value={m}>{monthLabel(m)}</option>)}
+        </select>
+        <select value={account} onChange={(e) => setAccount(e.target.value)} aria-label="Compte">
+          <option value="">Tous les comptes</option>
+          {accountsList.map((a) => <option key={a}>{a}</option>)}
+        </select>
+        <select value={filter} onChange={(e) => setFilter(e.target.value)} aria-label="Catégorie">
           <option value="">Toutes les catégories</option>
           <option value="__todo">À classer</option>
           {CATEGORIES.map((c) => <option key={c}>{c}</option>)}
@@ -221,10 +274,23 @@ export default function Transactions({ txns: webTxns, setTxns: setWebTxns, rules
           <tr><th>Date</th><th>{aiView ? "Ce que voit l'IA" : "Libellé (reste sur ton PC)"}</th><th>Compte</th><th className="num">Montant</th><th>Catégorie</th></tr>
         </thead>
         <tbody>
-          {shown.slice(0, 500).map((t) => {
+          {pageRows.length === 0 && (
+            <tr><td colSpan={5} className="muted small">{txns.length ? "Aucune transaction ne correspond aux filtres." : "Aucune transaction pour l'instant. Importe tes relevés ci-dessus."}</td></tr>
+          )}
+          {pageRows.map((t, i) => {
             const sug = suggestions.find((s) => s.id === t.id);
+            const ym = t.date.slice(0, 7);
+            const head = i === 0 || pageRows[i - 1].date.slice(0, 7) !== ym;
+            const tot = monthTotals.get(ym);
             return (
-              <tr key={t.id} className={!t.category ? "todo" : ""}>
+              <Fragment key={t.id}>
+              {head && (
+                <tr className="month-row">
+                  <td colSpan={3}><b>{monthLabel(ym)}</b> <span className="muted small">· {tot?.n} transactions</span></td>
+                  <td className="num small" colSpan={2}><span className="pos">+{money(tot?.in ?? 0)}</span> · −{money(tot?.out ?? 0)}</td>
+                </tr>
+              )}
+              <tr className={!t.category ? "todo" : ""}>
                 <td className="small">{t.date}</td>
                 <td className={aiView ? "mono small" : ""}>{aiView ? publicOf.get(t.id) : t.raw}</td>
                 <td className="small muted">{aiView ? "[COMPTE]" : t.account}</td>
@@ -244,11 +310,18 @@ export default function Transactions({ txns: webTxns, setTxns: setWebTxns, rules
                   {t.source && !sug && <span className="muted small src">{t.source}</span>}
                 </td>
               </tr>
+              </Fragment>
             );
           })}
         </tbody>
       </table>
-      {shown.length > 500 && <p className="muted small">500 premières lignes affichées sur {shown.length}. Utilise le filtre.</p>}
+      {shown.length > PAGE && (
+        <div className="pager">
+          <button className="btn small" disabled={page === 0} onClick={() => setPage(page - 1)}>← Plus récentes</button>
+          <span className="small muted">Page {page + 1} sur {pages} · {shown.length} transactions</span>
+          <button className="btn small" disabled={page >= pages - 1} onClick={() => setPage(page + 1)}>Plus anciennes →</button>
+        </div>
+      )}
 
       <section className="panel mt">
         <h2>Tes règles de classement</h2>

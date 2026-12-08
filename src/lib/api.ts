@@ -34,6 +34,7 @@ export interface Dashboard {
   transactions: number;
   last_date: string | null;
 }
+export interface OllamaModel { name: string; size: number; details?: { parameter_size?: string; family?: string } | null; remote_host?: string | null }
 export interface Goal { name: string; target: number; deadline: string; priority: number }
 export interface Profile {
   country: string; region: string; age_range: string; household: string; dependents: number;
@@ -54,6 +55,8 @@ export const desktop = {
   saveProfile: (profile: Profile) => call<void>("save_profile", { profile }),
   instructions: (profile: Profile) => call<string>("agent_instructions", { profile }),
   template: (path: string) => call<string>("statement_template", { path }),
+  lastImport: () => call<ImportReport | null>("last_import"),
+  ollamaModels: (baseUrl: string) => call<OllamaModel[]>("ollama_models", { baseUrl }),
   async pickFolders(): Promise<string[]> {
     const { open } = await import("@tauri-apps/plugin-dialog");
     const r = await open({ directory: true, multiple: true, title: "Choisis le dossier de tes relevés" });

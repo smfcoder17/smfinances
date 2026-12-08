@@ -120,7 +120,9 @@ fn import_one(vault: &mut Vault, pdf: Option<&PdfEngine>, path: &Path, known: &m
         let st = parse_statement(&pages).map_err(|e| e.to_string())?;
         let (kind, label) = match st.kind {
             StatementKind::Account => (AccountKind::Chequing, "Compte"),
+            StatementKind::Savings => (AccountKind::Savings, "Épargne"),
             StatementKind::CreditCard => (AccountKind::CreditCard, "Carte de crédit"),
+            StatementKind::LineOfCredit => (AccountKind::Loan, "Marge de crédit"),
         };
         let last4 = st.account_last4.clone().unwrap_or_else(|| "????".into());
         let id = format!("{}-{}-{}", st.bank.to_lowercase(), kind.as_str(), last4);
@@ -149,7 +151,7 @@ fn import_one(vault: &mut Vault, pdf: Option<&PdfEngine>, path: &Path, known: &m
             })
             .collect();
         let new = vault.insert_transactions(&txns).map_err(|e| e.to_string())?;
-        let (status, message) = match st.check.ok {
+        let (status, mut message) = match st.check.ok {
             Some(true) => (FileStatus::Ok, "soldes vérifiés".to_string()),
             Some(false) => (
                 FileStatus::Mismatch,
@@ -161,6 +163,11 @@ fn import_one(vault: &mut Vault, pdf: Option<&PdfEngine>, path: &Path, known: &m
             ),
             None => (FileStatus::Unchecked, "soldes absents, contrôle impossible".to_string()),
         };
+        if new == 0 && !txns.is_empty() {
+            message.push_str(" · déjà importé (doublon ignoré)");
+        } else if txns.is_empty() {
+            message.push_str(" · aucune opération pendant la période");
+        }
         return Ok(FileReport { file, path: String::new(), status, account: Some(format!("{} {}", st.bank, account_name(known, &id))), transactions: txns.len(), new, message });
     }
     let bytes = std::fs::read(path).map_err(|e| e.to_string())?;
